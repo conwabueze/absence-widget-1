@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absence Widget</title>
+    <style>
+        /* =========================================
+           GLOBAL & SHARED STYLES (Life Time Theme)
+           Adapted from reference
+           ========================================= */
+        :root {
+            /* LIFE TIME PALETTE */
+            --lt-black: #232323;
+            --lt-gold: #C5B358;
+            --lt-silver: #F2F2F2;
+            --lt-white: #FFFFFF;
+
+            /* FUNCTIONAL COLORS */
+            --status-approved: #232323;
+            --status-pending: #C5B358;
+            --status-rejected: #d9534f;
+            --overlay-bg: rgba(0, 0, 0, 0.6);
+
+            /* SHARED */
+            --text-dark: #1f2937;
+            --text-medium: #4b5563;
+            --text-light: #9ca3af;
+            --bg-color: #F4F4F4;
+            --card-bg: #ffffff;
+            --font-stack: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-stack);
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .plugin-wrapper {
+            width: 100%;
+            max-width: 400px;
+            position: relative;
+        }
+
+        /* CARD STYLES */
+        .absence-card {
+            background-color: var(--card-bg);
+            border-radius: 4px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            position: relative;
+            padding-bottom: 20px;
+            border-top: 4px solid var(--lt-black);
+            min-height: 500px;
+        }
+
+        .header {
+            padding: 24px 24px 10px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .header h2 {
+            margin: 0;
+            font-size: 22px;
+            color: var(--lt-black);
+            font-weight: 300;
+            letter-spacing: 0.5px;
+        }
+
+        /* Action/Link Style (Top Right) */
+        .header-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            color: var(--lt-gold);
+            font-weight: 600;
+            user-select: none;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            text-decoration: none;
+        }
+
+        .header-action:hover {
+            color: var(--lt-black);
+        }
+
+        /* HERO SECTION (Balances) */
+        .hero-section {
+            padding: 20px 24px;
+            text-align: center;
+            border-bottom: 1px solid #f3f4f6;
+            margin-bottom: 10px;
+        }
+
+        .hero-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .hero-amount {
+            font-size: 42px;
+            font-weight: 300;
+            color: var(--lt-black);
+            letter-spacing: -1px;
+            margin: 5px 0;
+        }
+
+        .hero-sub {
+            font-size: 13px;
+            color: var(--lt-gold);
+            font-weight: 600;
+        }
+
+        .section-title {
+            padding: 10px 24px 5px;
+            margin: 10px 0 5px 0;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* ABSENCE LIST */
+        .absence-list {
+            list-style: none;
+            padding: 0 24px;
+            margin: 0;
+        }
+
+        .absence-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #fff;
+            padding: 16px 0;
+            border-bottom: 1px solid #f3f4f6;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .absence-item:hover {
+            background: #fafafa;
+        }
+
+        .absence-item:last-child {
+            border-bottom: none;
+        }
+
+        .absence-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .absence-date {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+        }
+
+        .absence-type {
+            font-size: 12px;
+            color: var(--text-light);
+        }
+
+        .absence-status-col {
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .absence-hours {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--lt-black);
+        }
+
+        .status-badge {
+            font-size: 10px;
+            text-transform: uppercase;
+            font-weight: 700;
+            background: var(--lt-silver);
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: var(--text-medium);
+            margin-top: 4px;
+            display: inline-block;
+        }
+
+        .status-badge.pending {
+            background-color: #FFF8E1;
+            color: #b78a0a;
+        }
+
+        /* MODAL (Slide Up Animation) */
+        .modal-backdrop {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--overlay-bg);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: flex-end;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            z-index: 100;
+            border-radius: 4px;
+        }
+
+        .modal-backdrop.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            background-color: white;
+            width: 100%;
+            border-radius: 12px 12px 0 0;
+            padding: 24px;
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            box-sizing: border-box;
+            max-height: 90%;
+            overflow-y: auto;
+        }
+
+        .modal-backdrop.active .modal-card {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+
+        .modal-title h3 {
+            margin: 0;
+            font-size: 20px;
+            color: var(--lt-black);
+            font-weight: 300;
+        }
+
+        .modal-subtitle {
+            font-size: 12px;
+            color: var(--text-light);
+            margin-top: 4px;
+            text-transform: uppercase;
+        }
+
+        .close-btn {
+            cursor: pointer;
+            padding: 5px;
+            font-size: 20px;
+            line-height: 1;
+            color: var(--text-medium);
+        }
+
+        .close-btn:hover {
+            color: var(--lt-black);
+        }
+
+        /* Breakdown Styles */
+        .breakdown-section {
+            margin-bottom: 20px;
+        }
+
+        .breakdown-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+
+        .breakdown-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: var(--text-medium);
+        }
+
+        .breakdown-row.total {
+            font-weight: 700;
+            color: var(--lt-black);
+            border-top: 1px solid #eee;
+            padding-top: 8px;
+            margin-top: 8px;
+        }
+
+        .highlight {
+            color: var(--lt-gold);
+        }
+
+        .btn-action {
+            background-color: var(--lt-black);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 2px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 10px;
+        }
+
+        .btn-action.secondary {
+            background-color: transparent;
+            color: var(--text-medium);
+            border: 1px solid #eee;
+            margin-top: 8px;
+        }
+
+        .btn-action:hover {
+            opacity: 0.9;
+        }
+
+        /* FORM STYLES (New) */
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-light);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 4px;
+            font-family: var(--font-stack);
+            font-size: 14px;
+            color: var(--lt-black);
+            box-sizing: border-box;
+            background: #fff;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus {
+            border-color: var(--lt-black);
+            outline: none;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .form-col {
+            flex: 1;
+        }
+
+        textarea.form-input {
+            resize: vertical;
+            min-height: 80px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="plugin-wrapper">
+        <div class="absence-card">
+
+            <!-- Header -->
+            <div class="header">
+                <div>
+                    <h2>My Absence</h2>
+                    <!-- Request Link -->
+                    <div class="header-action" onclick="openRequestModal()">
+                        <span>+ New Request</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hero: Balance -->
+            <div class="hero-section">
+                <div class="hero-label">Available Vacation</div>
+                <div class="hero-amount">120 Hrs</div>
+                <div class="hero-sub">Sick Balance: 48 Hrs</div>
+            </div>
+
+            <!-- History List -->
+            <h3 class="section-title">Requests & History</h3>
+            <ul class="absence-list">
+
+                <!-- Item 1 (Pending) -->
+                <li class="absence-item"
+                    onclick="openModal('Dec 20 - Dec 24, 2025', 'Vacation', '40 Hrs', 'Pending', 'Family Trip')">
+                    <div class="absence-info">
+                        <div class="absence-date">Dec 20 - Dec 24</div>
+                        <div class="absence-type">Vacation</div>
+                    </div>
+                    <div class="absence-status-col">
+                        <div class="absence-hours">40h</div>
+                        <div class="status-badge pending">Pending</div>
+                    </div>
+                </li>
+
+                <!-- Item 2 (Approved) -->
+                <li class="absence-item" onclick="openModal('Nov 28, 2025', 'Sick', '8 Hrs', 'Approved', 'Flu')">
+                    <div class="absence-info">
+                        <div class="absence-date">Nov 28, 2025</div>
+                        <div class="absence-type">Sick</div>
+                    </div>
+                    <div class="absence-status-col">
+                        <div class="absence-hours">8h</div>
+                        <div class="status-badge">Approved</div>
+                    </div>
+                </li>
+
+                <!-- Item 3 (Approved) -->
+                <li class="absence-item"
+                    onclick="openModal('Oct 15 - Oct 17, 2025', 'Personal', '24 Hrs', 'Approved', 'Personal matters')">
+                    <div class="absence-info">
+                        <div class="absence-date">Oct 15 - Oct 17</div>
+                        <div class="absence-type">Personal</div>
+                    </div>
+                    <div class="absence-status-col">
+                        <div class="absence-hours">24h</div>
+                        <div class="status-badge">Approved</div>
+                    </div>
+                </li>
+
+                <!-- Item 4 (Past) -->
+                <li class="absence-item"
+                    onclick="openModal('Sep 05, 2025', 'Vacation', '8 Hrs', 'Past', 'Long Weekend')">
+                    <div class="absence-info">
+                        <div class="absence-date">Sep 05, 2025</div>
+                        <div class="absence-type">Vacation</div>
+                    </div>
+                    <div class="absence-status-col">
+                        <div class="absence-hours">8h</div>
+                        <div class="status-badge">Past</div>
+                    </div>
+                </li>
+
+            </ul>
+
+            <!-- MODAL: Absence Detail -->
+            <div class="modal-backdrop" id="absenceModal">
+                <div class="modal-card">
+                    <div class="modal-header">
+                        <div class="modal-title">
+                            <h3 id="mDate">Dec 20 - Dec 24</h3>
+                            <div class="modal-subtitle" id="mType">Vacation</div>
+                        </div>
+                        <div class="close-btn" onclick="closeModal()">✕</div>
+                    </div>
+
+                    <!-- Details -->
+                    <div class="breakdown-section">
+                        <div class="breakdown-title">Request Details</div>
+                        <div class="breakdown-row">
+                            <span>Status</span>
+                            <span id="mStatus" style="font-weight:600;">Pending</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>Total Hours</span>
+                            <span id="mHours">40 Hrs</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>Notes</span>
+                            <span id="mNotes">Family Trip</span>
+                        </div>
+                    </div>
+
+                    <!-- Balance Impact -->
+                    <div class="breakdown-section"
+                        style="background: #f9fafb; padding: 15px; border-radius: 6px; border: 1px solid #eee;">
+                        <div class="breakdown-title">Projected Balance</div>
+                        <div class="breakdown-row">
+                            <span>Current Balance</span>
+                            <span>160 Hrs</span>
+                        </div>
+                        <div class="breakdown-row">
+                            <span>This Request</span>
+                            <span style="color:#d9534f;">-40 Hrs</span>
+                        </div>
+                        <div class="breakdown-row total"
+                            style="border-top:1px solid #ddd; margin-top:5px; padding-top:5px;">
+                            <span>Remaining</span>
+                            <span class="highlight">120 Hrs</span>
+                        </div>
+                    </div>
+
+                    <button class="btn-action" onclick="closeModal()">Edit Request</button>
+                    <button class="btn-action secondary" onclick="closeModal()">Cancel Request</button>
+                </div>
+            </div>
+
+            <!-- MODAL: New Request Form -->
+            <div class="modal-backdrop" id="requestModal">
+                <div class="modal-card">
+                    <div class="modal-header">
+                        <div class="modal-title">
+                            <h3>New Request</h3>
+                            <div class="modal-subtitle">Submit Time Off</div>
+                        </div>
+                        <div class="close-btn" onclick="closeRequestModal()">✕</div>
+                    </div>
+
+                    <form onsubmit="submitRequest(event)">
+
+                        <!-- Date Range -->
+                        <div class="form-row">
+                            <div class="form-col">
+                                <div class="form-group">
+                                    <label class="form-label">Start Date</label>
+                                    <input type="date" class="form-input" required>
+                                </div>
+                            </div>
+                            <div class="form-col">
+                                <div class="form-group">
+                                    <label class="form-label">End Date</label>
+                                    <input type="date" class="form-input" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Type -->
+                        <div class="form-group">
+                            <label class="form-label">Absence Type</label>
+                            <select class="form-input" required>
+                                <option value="" disabled selected>Select type...</option>
+                                <option value="vacation">Vacation</option>
+                                <option value="sick">Sick Leave</option>
+                                <option value="personal">Personal Day</option>
+                                <option value="bereavement">Bereavement</option>
+                                <option value="jury">Jury Duty</option>
+                                <option value="unpaid">Unpaid Leave</option>
+                            </select>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="form-group">
+                            <label class="form-label">Notes / Reason</label>
+                            <textarea class="form-input" placeholder="Optional notes for manager..."></textarea>
+                        </div>
+
+                        <!-- Balance Snapshot -->
+                        <div class="breakdown-section"
+                            style="background: #f9fafb; padding: 15px; border-radius: 6px; border: 1px solid #eee; margin-top: 10px;">
+                            <div class="breakdown-row" style="margin-bottom:0;">
+                                <span style="font-size:12px;">Available Vacation Balance</span>
+                                <span style="font-weight:700;">120 Hrs</span>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-action">Submit Request</button>
+                        <button type="button" class="btn-action secondary" onclick="closeRequestModal()">Cancel</button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // === DETAIL MODAL LOGIC ===
+        const modal = document.getElementById('absenceModal');
+        const mDate = document.getElementById('mDate');
+        const mType = document.getElementById('mType');
+        const mHours = document.getElementById('mHours');
+        const mStatus = document.getElementById('mStatus');
+        const mNotes = document.getElementById('mNotes');
+
+        function openModal(date, type, hours, status, notes) {
+            mDate.innerText = date;
+            mType.innerText = type;
+            mHours.innerText = hours;
+            mStatus.innerText = status;
+            mNotes.innerText = notes;
+
+            if (status === 'Pending') {
+                mStatus.style.color = '#b78a0a';
+            } else {
+                mStatus.style.color = '#232323';
+            }
+            modal.classList.add('active');
+        }
+
+        function closeModal() {
+            modal.classList.remove('active');
+        }
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+
+        // === REQUEST FORM MODAL LOGIC ===
+        const requestModal = document.getElementById('requestModal');
+
+        function openRequestModal() {
+            requestModal.classList.add('active');
+        }
+
+        function closeRequestModal() {
+            requestModal.classList.remove('active');
+        }
+
+        requestModal.addEventListener('click', (e) => {
+            if (e.target === requestModal) {
+                closeRequestModal();
+            }
+        });
+
+        function submitRequest(e) {
+            e.preventDefault();
+            // Simulate API call / processing
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerText;
+
+            btn.innerText = "Submitting...";
+            btn.style.opacity = "0.7";
+
+            setTimeout(() => {
+                btn.innerText = "Success!";
+                setTimeout(() => {
+                    closeRequestModal();
+                    // Reset button for next time
+                    btn.innerText = originalText;
+                    btn.style.opacity = "1";
+                    e.target.reset(); // Clear form
+                }, 800);
+            }, 1000);
+        }
+    </script>
+</body>
+
+</html>
